@@ -244,36 +244,60 @@
   let activeView = null;
   let sheetHistoryDepth = 0;
   let ignoreNextPop = false;
+  let orderMode = null; // "takeaway" when user explicitly selects Takeaway in Order Gate
 
-  // Restore saved cart items so customer never loses selections across login/refresh
-  try {
-    const savedCart = JSON.parse(window.sessionStorage.getItem(CART_KEY) || "null");
-    if (savedCart && typeof savedCart === "object" && !Array.isArray(savedCart)) {
-      Object.entries(savedCart).forEach(([name, qty]) => {
-        const n = Number(qty);
-        if (name && Number.isInteger(n) && n > 0 && n <= 99) {
-          cart[name] = n;
-        }
-      });
-    }
-  } catch (_) {}
+  // Restore saved cart from localStorage (3h TTL, ONLY items {name, qty} + timestamp — no name/phone/table)
+  function clearSavedCart() {
+    try {
+      window.localStorage.removeItem(CART_KEY);
+    } catch (_) {}
+  }
 
   function saveCart() {
     try {
-      const keys = Object.keys(cart);
-      if (keys.length) {
-        window.sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
+      const items = Object.keys(cart)
+        .filter(name => Number.isInteger(cart[name]) && cart[name] > 0)
+        .map(name => ({ name, qty: cart[name] }));
+      if (items.length) {
+        window.localStorage.setItem(CART_KEY, JSON.stringify({ items, t: Date.now() }));
       } else {
-        window.sessionStorage.removeItem(CART_KEY);
+        clearSavedCart();
       }
     } catch (_) {}
   }
 
-  function clearSavedCart() {
+  function loadSavedCart() {
     try {
-      window.sessionStorage.removeItem(CART_KEY);
-    } catch (_) {}
+      const raw = window.localStorage.getItem(CART_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved.t !== "number") {
+        clearSavedCart();
+        return;
+      }
+      const age = Date.now() - saved.t;
+      if (age < 0 || age > CTX_TTL_MS) {
+        clearSavedCart();
+        return;
+      }
+      if (Array.isArray(saved.items)) {
+        saved.items.forEach(entry => {
+          if (!entry || typeof entry !== "object") return;
+          const name = typeof entry.name === "string" ? entry.name.trim() : "";
+          const qty = Number(entry.qty);
+          if (name && Number.isInteger(qty) && qty > 0 && qty <= 99) {
+            cart[name] = qty;
+          }
+        });
+      } else {
+        clearSavedCart();
+      }
+    } catch (_) {
+      clearSavedCart();
+    }
   }
+
+  loadSavedCart();
 
   try {
     const parsedUser = JSON.parse(window.localStorage.getItem(USER_KEY) || "null");
@@ -449,11 +473,15 @@
       });
     });
 
-    // Drop any cart items no longer present in updated menu
+    // Drop any cart items no longer present in updated menu (only re-save if changed so TTL stays accurate)
+    let cartChanged = false;
     Object.keys(cart).forEach(name => {
-      if (!(name in priceMap)) delete cart[name];
+      if (!(name in priceMap)) {
+        delete cart[name];
+        cartChanged = true;
+      }
     });
-    saveCart();
+    if (cartChanged) saveCart();
 
     const listEl = $("list");
     if (!listEl) return;
@@ -655,6 +683,7 @@
 
   /* ===== Modal / Sheet management & accessibility ===== */
   const VIEW_TITLE_IDS = {
+    gatev: "gateTitle",
     fv: "sheetTitle",
     lv: "profileTitle",
     rcv: "receiptTitle",
@@ -697,7 +726,7 @@
       }
     }
 
-    ["fv", "lv", "rcv", "pgv"].forEach(id => {
+    ["gatev", "fv", "lv", "rcv", "pgv"].forEach(id => {
       if ($(id)) $(id).hidden = id !== viewId;
     });
     activeView = viewId;
@@ -754,7 +783,7 @@
     }
   });
 
-  function openCheckout(triggerEl) {
+  function openCheckoutForm(triggerEl) {
     const lines = localLines();
     if (!lines.length) return;
     renderRows($("sum"), lines);
@@ -766,6 +795,17 @@
     setError("err", "");
     if ($("tip")) $("tip").hidden = true;
     showView("fv", triggerEl);
+  }
+
+  function openCheckout(triggerEl) {
+    if (!localLines().length) return;
+    // Order Gate: if no table QR is active and user hasn't picked Takeaway, ask first
+    if (!getActiveTable() && orderMode !== "takeaway") {
+      if ($("tip")) $("tip").hidden = true;
+      showView("gatev", triggerEl);
+      return;
+    }
+    openCheckoutForm(triggerEl);
   }
 
   function renderProfileView(editing) {
@@ -834,6 +874,11 @@
   if ($("close")) $("close").addEventListener("click", closeSheet);
   if ($("acctClose")) $("acctClose").addEventListener("click", closeSheet);
   if ($("back")) $("back").addEventListener("click", closeSheet);
+  if ($("gateBack")) $("gateBack").addEventListener("click", closeSheet);
+  if ($("chooseTakeaway")) $("chooseTakeaway").addEventListener("click", () => {
+    orderMode = "takeaway";
+    openCheckoutForm();
+  });
   if ($("editProfile")) $("editProfile").addEventListener("click", () => {
     setError("lerr", "");
     renderProfileView(true);
@@ -873,6 +918,7 @@
       for (const k of Object.keys(cart)) delete cart[k];
       clearSavedCart();
       lastOrder = null;
+      orderMode = null;
       currentRid = generateRid();
       clearAllControls();
       cartBar();
@@ -970,6 +1016,13 @@
       const items = Object.keys(cart).map(name => ({ name, qty: cart[name] }));
       if (!items.length) return setError("err", "Your cart is empty. Please add an item first.");
 
+      const activeTable = getActiveTable();
+      // If table expired while on the form and user didn't choose Takeaway, show Order Gate
+      if (!activeTable && orderMode !== "takeaway") {
+        showView("gatev");
+        return;
+      }
+
       const name = ($("onm").value || "").trim();
       const phone = ($("oph").value || "").replace(/\D/g, "");
       const consent = false;
@@ -1002,7 +1055,7 @@
       const payload = {
         name,
         phone,
-        table: getActiveTable(), // "" when absent/expired (server Takeaway maan lega)
+        table: activeTable, // "" when Takeaway (server saves "Takeaway")
         consent,
         payment,
         paymentStatus,
@@ -1102,8 +1155,12 @@
           }
         }
 
-        // Naye order ke liye naya rid ready rakho aur purana saved cart clear karo
+        // Order successful: clear cart completely (memory + localStorage + UI controls) and prep fresh rid
+        for (const k of Object.keys(cart)) delete cart[k];
         clearSavedCart();
+        clearAllControls();
+        cartBar();
+        orderMode = null;
         currentRid = generateRid();
         showView("rcv");
       } catch (err) {

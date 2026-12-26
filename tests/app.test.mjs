@@ -126,7 +126,9 @@ async function mountApp({
     "bar", "brand", "lg", "topOut", "tip", "tipyes", "tipno", "hero", "cup", "tag",
     "about", "menu", "menuNotice", "list", "offer", "offerText", "form",
     "pour", "stream", "fill", "address", "time", "phone", "insta", "map",
-    "footerName", "wa", "cbar", "cn", "ct", "go", "sheet", "fv", "sheetTitle",
+    "footerName", "wa", "cbar", "cn", "ct", "go", "sheet",
+    "gatev", "gateTitle", "chooseTakeaway", "gateBack",
+    "fv", "sheetTitle",
     "chkAcct", "chkUser", "chkOut",
     "sum", "ftotal", "orderForm", "onm", "oph", "payOnline", "payCounter", "err", "ok", "back",
     "lv", "profileTitle", "authSub", "acctCard", "acctAvatar", "acctName", "acctPhone",
@@ -139,6 +141,11 @@ async function mountApp({
   ids.forEach(id => { elements[id] = new FakeElement("div", id); });
   elements.nameHeading = new FakeElement("h1");
   elements.sheet.hidden = true;
+  elements.gatev.hidden = true;
+  elements.fv.hidden = true;
+  elements.lv.hidden = true;
+  elements.rcv.hidden = true;
+  elements.pgv.hidden = true;
   elements.tip.hidden = true;
   elements.cbar.hidden = true;
   elements.menuNotice.hidden = true;
@@ -283,14 +290,22 @@ async function mountApp({
   // Wait microtasks for async loadMenu
   await new Promise(r => setImmediate(r));
 
-  async function placeOrder({ name = "Aarav", phone = "9876543210", payment = "Online Pay" } = {}) {
-    const addBtns = findButtonsByName(elements.list, "Masala chai");
-    assert.ok(addBtns.length >= 1, "Masala chai button should exist");
+  async function addItem(name = "Masala chai") {
+    const addBtns = findButtonsByName(elements.list, name);
+    assert.ok(addBtns.length >= 1, name + " button should exist");
     await elements.list.dispatch("click", {
       target: {
         closest: sel => (sel === "button[data-n]" ? addBtns[0] : null)
       }
     });
+  }
+
+  async function placeOrder({ name = "Aarav", phone = "9876543210", payment = "Online Pay", chooseTakeaway = false } = {}) {
+    await addItem("Masala chai");
+    await elements.go.dispatch("click");
+    if (chooseTakeaway && !elements.gatev.hidden) {
+      await elements.chooseTakeaway.dispatch("click");
+    }
     elements.onm.value = name;
     elements.oph.value = phone;
     elements.payOnline.checked = payment === "Online Pay";
@@ -313,6 +328,7 @@ async function mountApp({
     fetchCalls,
     consoleLogs,
     document,
+    addItem,
     placeOrder,
     triggerWindowEvent: async type => {
       for (const fn of windowListeners[type] || []) await fn({ type });
@@ -320,74 +336,185 @@ async function mountApp({
   };
 }
 
-test("Table system: ?table=3 sends table '3' and hides it from UI, title, URL, receipt, and console", async () => {
+test("Table system: ?table=3 skips Order Gate, sends table '3', clears cart, and hides table everywhere", async () => {
   const app = await mountApp({ search: "?table=3" });
   assert.equal(app.location.search, "", "?table= should be stripped from address bar");
-  const { postCall, payload } = await app.placeOrder();
 
+  await app.addItem("Masala chai");
+  await app.elements.go.dispatch("click");
+  // Table set -> Order Gate MUST NOT appear, straight to checkout form
+  assert.equal(app.elements.gatev.hidden, true);
+  assert.equal(app.elements.fv.hidden, false);
+
+  app.elements.onm.value = "Aarav";
+  app.elements.oph.value = "9876543210";
+  await app.elements.orderForm.dispatch("submit");
+  await new Promise(r => setImmediate(r));
+
+  const postCall = app.fetchCalls.filter(c => c.options.method === "POST").at(-1);
+  const payload = JSON.parse(postCall.options.body);
   assert.equal(postCall.options.headers["Content-Type"], "text/plain");
   assert.equal(payload.table, "3");
   assert.equal(payload.consent, false);
   assert.ok(payload.rid && payload.rid.length >= 8, "rid should be generated");
   assert.deepEqual(payload.items, [{ name: "Masala chai", qty: 1 }]);
 
-  // Ensure table is NEVER visible to customer anywhere
+  // Cart MUST be empty after successful order (memory + UI + localStorage)
+  assert.equal(app.elements.cbar.hidden, true);
+  assert.equal(app.localStorage.getItem("ca_cart"), null);
+
+  // Ensure table is NEVER visible to customer anywhere or stored in localStorage
   assert.ok(!app.document.title.includes("3"));
   assert.ok(!app.consoleLogs.join(" ").includes("3"));
+  assert.ok(!JSON.stringify(app.localStorage._dump()).includes("table"));
   const receiptText = collectAllText(app.elements.rcv);
   assert.ok(!/table/i.test(receiptText), "Receipt must not mention table");
   assert.ok(!receiptText.includes("3"), "Receipt must not show table number");
 });
 
-test("Table system: ?table=abc sends empty string (Takeaway)", async () => {
+test("Order Gate: ?table=abc shows scan/Takeaway gate and clears sessionStorage", async () => {
   const app = await mountApp({ search: "?table=abc" });
-  const { payload } = await app.placeOrder();
-  assert.equal(payload.table, "");
   assert.deepEqual(app.sessionStorage._dump(), {});
+
+  await app.addItem("Masala chai");
+  await app.elements.go.dispatch("click");
+  assert.equal(app.elements.sheet.hidden, false);
+  assert.equal(app.elements.gatev.hidden, false);
+  assert.equal(app.elements.fv.hidden, true);
+
+  await app.elements.chooseTakeaway.dispatch("click");
+  assert.equal(app.elements.gatev.hidden, true);
+  assert.equal(app.elements.fv.hidden, false);
+  app.elements.onm.value = "Aarav";
+  app.elements.oph.value = "9876543210";
+  await app.elements.orderForm.dispatch("submit");
+  await new Promise(r => setImmediate(r));
+  const payload = JSON.parse(app.fetchCalls.filter(c => c.options.method === "POST").at(-1).options.body);
+  assert.equal(payload.table, "");
 });
 
-test("Table system: ?table=999 sends empty string (out of 1..50 range)", async () => {
+test("Order Gate: ?table=999 shows scan/Takeaway gate and sends empty string", async () => {
   const app = await mountApp({ search: "?table=999" });
-  const { payload } = await app.placeOrder();
-  assert.equal(payload.table, "");
   assert.deepEqual(app.sessionStorage._dump(), {});
-});
 
-test("Table system: bina table sends empty string (Takeaway)", async () => {
-  const app = await mountApp({ search: "" });
-  const { payload } = await app.placeOrder();
+  await app.addItem("Masala chai");
+  await app.elements.go.dispatch("click");
+  assert.equal(app.elements.gatev.hidden, false);
+  assert.equal(app.elements.fv.hidden, true);
+
+  const { payload } = await app.placeOrder({ chooseTakeaway: true });
   assert.equal(payload.table, "");
 });
 
-test("Table system: persists after refresh within 3 hours and expires after 3 hours", async () => {
+test("Order Gate: no table shows scan/Takeaway gate; Takeaway sends empty string", async () => {
+  const app = await mountApp({ search: "" });
+  await app.addItem("Masala chai");
+  await app.elements.go.dispatch("click");
+  assert.equal(app.elements.gatev.hidden, false);
+  assert.equal(app.elements.fv.hidden, true);
+
+  const { payload } = await app.placeOrder({ chooseTakeaway: true });
+  assert.equal(payload.table, "");
+});
+
+test("Table & Cart: both persist across refresh within 3 hours and expire after 3 hours", async () => {
   const t0 = 1_700_000_000_000;
   const sharedSession = createStorage();
+  const sharedLocal = createStorage();
 
-  // First visit with ?table=7
-  await mountApp({ search: "?table=7", sessionStorage: sharedSession, now: t0 });
+  // First visit with ?table=7 and add item
+  const first = await mountApp({ search: "?table=7", sessionStorage: sharedSession, localStorage: sharedLocal, now: t0 });
+  await first.addItem("Masala chai");
 
-  // Refresh 2 hours later (no ?table= in URL)
-  const after2h = await mountApp({ search: "", sessionStorage: sharedSession, now: t0 + 2 * 60 * 60 * 1000 });
-  const r1 = await after2h.placeOrder();
-  assert.equal(r1.payload.table, "7");
+  // Verify localStorage cart contains ONLY items ({name, qty}) and timestamp — NO name, phone, or table
+  const savedCart = JSON.parse(sharedLocal.getItem("ca_cart"));
+  assert.deepEqual(Object.keys(savedCart).sort(), ["items", "t"]);
+  assert.deepEqual(savedCart.items, [{ name: "Masala chai", qty: 1 }]);
+  assert.deepEqual(Object.keys(savedCart.items[0]).sort(), ["name", "qty"]);
+  assert.equal("table" in savedCart, false);
+  assert.equal("phone" in savedCart, false);
+  assert.equal("name" in savedCart, false);
 
-  // Refresh 3 hours + 1 second later -> expired!
-  const after3h = await mountApp({ search: "", sessionStorage: sharedSession, now: t0 + 3 * 60 * 60 * 1000 + 1000 });
-  const r2 = await after3h.placeOrder();
-  assert.equal(r2.payload.table, "");
+  // Refresh 2 hours later (no ?table= in URL) -> BOTH table and cart survive
+  const after2h = await mountApp({ search: "", sessionStorage: sharedSession, localStorage: sharedLocal, now: t0 + 2 * 60 * 60 * 1000 });
+  assert.equal(after2h.elements.cbar.hidden, false);
+  assert.equal(after2h.elements.cn.textContent, "1 item");
+  await after2h.elements.go.dispatch("click");
+  assert.equal(after2h.elements.gatev.hidden, true);
+  assert.equal(after2h.elements.fv.hidden, false);
+
+  // Refresh 3 hours + 1 second later -> BOTH table AND cart expired!
+  const after3h = await mountApp({ search: "", sessionStorage: sharedSession, localStorage: sharedLocal, now: t0 + 3 * 60 * 60 * 1000 + 1000 });
+  assert.equal(after3h.elements.cbar.hidden, true);
+  assert.equal(sharedLocal.getItem("ca_cart"), null);
+  assert.deepEqual(sharedSession._dump(), {});
 });
 
-test("Table system: two different tables overwrite previous value (and invalid overwrites stale)", async () => {
+test("Cart persists across new tab QR scan (fresh sessionStorage + shared localStorage)", async () => {
+  const sharedLocal = createStorage();
+
+  // Tab 1: no table, customer adds item to cart
+  const tab1 = await mountApp({ search: "", sessionStorage: createStorage(), localStorage: sharedLocal });
+  await tab1.addItem("Masala chai");
+  assert.equal(tab1.elements.cn.textContent, "1 item");
+
+  // Tab 2: QR opens ?table=8 in a brand new tab (empty sessionStorage, shared localStorage)
+  const tab2 = await mountApp({ search: "?table=8", sessionStorage: createStorage(), localStorage: sharedLocal });
+  assert.equal(tab2.elements.cbar.hidden, false);
+  assert.equal(tab2.elements.cn.textContent, "1 item");
+
+  await tab2.elements.go.dispatch("click");
+  assert.equal(tab2.elements.gatev.hidden, true, "New tab with ?table=8 should skip Order Gate");
+  tab2.elements.onm.value = "Neha";
+  tab2.elements.oph.value = "9876543210";
+  await tab2.elements.orderForm.dispatch("submit");
+  await new Promise(r => setImmediate(r));
+  const payload = JSON.parse(tab2.fetchCalls.filter(c => c.options.method === "POST").at(-1).options.body);
+  assert.equal(payload.table, "8");
+  assert.deepEqual(payload.items, [{ name: "Masala chai", qty: 1 }]);
+});
+
+test("Table system: Table 5 overwritten by Table 2 QR (and invalid clears stale)", async () => {
   const sharedSession = createStorage();
 
-  const visit1 = await mountApp({ search: "?table=4", sessionStorage: sharedSession });
-  assert.equal((await visit1.placeOrder()).payload.table, "4");
+  const visit1 = await mountApp({ search: "?table=5", sessionStorage: sharedSession });
+  assert.equal((await visit1.placeOrder()).payload.table, "5");
 
-  const visit2 = await mountApp({ search: "?table=19", sessionStorage: sharedSession });
-  assert.equal((await visit2.placeOrder()).payload.table, "19");
+  const visit2 = await mountApp({ search: "?table=2", sessionStorage: sharedSession });
+  assert.equal((await visit2.placeOrder()).payload.table, "2");
 
   const visit3 = await mountApp({ search: "?table=999", sessionStorage: sharedSession });
-  assert.equal((await visit3.placeOrder()).payload.table, "");
+  assert.equal((await visit3.placeOrder({ chooseTakeaway: true })).payload.table, "");
+});
+
+test("Optional login: brand-new customer completes full order without logging in", async () => {
+  const app = await mountApp({ search: "?table=11" });
+  assert.equal(app.elements.lg.textContent, "Login");
+  const { payload } = await app.placeOrder({ name: "Kiran", phone: "9123456789" });
+  assert.equal(payload.name, "Kiran");
+  assert.equal(payload.phone, "9123456789");
+  assert.equal(payload.table, "11");
+  assert.equal(app.elements.rcv.hidden, false);
+});
+
+test("Optional login: logged-in customer scanning QR is not asked to log in again", async () => {
+  const sharedLocal = createStorage({ chaiUser: JSON.stringify({ name: "Meera", phone: "9988776655" }) });
+  const app = await mountApp({ search: "?table=9", localStorage: sharedLocal });
+  assert.equal(app.elements.lg.textContent, "👤 Meera");
+
+  await app.addItem("Masala chai");
+  await app.elements.go.dispatch("click");
+  assert.equal(app.elements.gatev.hidden, true);
+  assert.equal(app.elements.fv.hidden, false);
+  assert.equal(app.elements.onm.value, "Meera");
+  assert.equal(app.elements.oph.value, "9988776655");
+
+  await app.elements.orderForm.dispatch("submit");
+  await new Promise(r => setImmediate(r));
+  const payload = JSON.parse(app.fetchCalls.filter(c => c.options.method === "POST").at(-1).options.body);
+  assert.equal(payload.name, "Meera");
+  assert.equal(payload.phone, "9988776655");
+  assert.equal(payload.table, "9");
 });
 
 test("XSS protection: malicious menu text and javascript: img URL are neutralized", async () => {
@@ -438,7 +565,7 @@ test("Demo mode: empty apiUrl shows fake receipt and demo note without fetch", a
     config: { apiUrl: "", upi: "" }
   });
   assert.equal(app.fetchCalls.length, 0);
-  const { postCall } = await app.placeOrder();
+  const { postCall } = await app.placeOrder({ chooseTakeaway: true });
   assert.equal(postCall, undefined);
   assert.equal(app.elements.rcv.hidden, false);
   assert.equal(app.elements.demoNote.hidden, false);
@@ -447,7 +574,7 @@ test("Demo mode: empty apiUrl shows fake receipt and demo note without fetch", a
 
 test("Offline order shows friendly English error without sending fetch", async () => {
   const app = await mountApp({ onLine: false });
-  await app.placeOrder();
+  await app.placeOrder({ chooseTakeaway: true });
   assert.match(app.elements.err.textContent, /offline/i);
   assert.equal(app.fetchCalls.filter(c => c.options.method === "POST").length, 0);
 });
@@ -503,20 +630,17 @@ test("Cart persists across login and refresh, and login opens checkout automatic
   });
 
   // Add item BEFORE logging in
-  const addBtns = findButtonsByName(app.elements.list, "Masala chai");
-  await app.elements.list.dispatch("click", {
-    target: { closest: sel => (sel === "button[data-n]" ? addBtns[0] : null) }
-  });
+  await app.addItem("Masala chai");
   assert.equal(app.elements.cn.textContent, "1 item");
   assert.equal(app.elements.ct.textContent, "₹20");
 
-  // Open login & save details
+  // Open login & save details -> table 6 is set, so checkout opens directly with cart preserved
   app.elements.nm.value = "Priya";
   app.elements.ph.value = "9876543210";
   await app.elements.profileForm.dispatch("submit");
 
-  // Checkout opens automatically with item still selected and details filled!
   assert.equal(app.elements.sheet.hidden, false);
+  assert.equal(app.elements.gatev.hidden, true);
   assert.equal(app.elements.fv.hidden, false);
   assert.equal(app.elements.onm.value, "Priya");
   assert.equal(app.elements.oph.value, "9876543210");

@@ -217,6 +217,17 @@
 
   <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div>
+      <div id="gatev" hidden>
+        <h2 id="gateTitle">How would you like to order?</h2>
+        <div class="gate-card">
+          <div class="gate-icon" aria-hidden="true">📷</div>
+          <p class="gate-msg">For dine-in, please scan the QR code on your table using your phone camera.</p>
+          <p class="gate-hint">Your cart items stay saved when you scan the QR code.</p>
+          <button type="button" class="go gate-btn" id="chooseTakeaway">Choose Takeaway</button>
+          <button type="button" class="lk gate-back" id="gateBack">Back to Menu</button>
+        </div>
+      </div>
+
       <div id="fv">
         <h2 id="sheetTitle">Your Order</h2>
         <div class="chk-acct" id="chkAcct" hidden>
