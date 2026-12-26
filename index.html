@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ChaiApp Cafe</title>
+  <meta name="description" content="ChaiApp Cafe — fresh kulhad chai, coffee, snacks, and fast food. Simple mobile ordering with zero wait.">
+  <meta name="theme-color" content="#1f5140">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ChaiApp Cafe">
+  <meta property="og:description" content="Hot chai, good conversations. Place your order right from your phone.">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="ChaiApp Cafe">
+  <meta name="twitter:description" content="Hot chai, good conversations. Place your order right from your phone.">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#menu">Skip to menu</a>
+  <div id="bar" aria-hidden="true"></div>
+
+  <nav class="top" aria-label="Main navigation">
+    <span id="brand">ChaiApp</span>
+    <div class="nav-actions">
+      <button type="button" class="lg" id="lg">Login</button>
+      <button type="button" class="lg lg-out" id="topOut" hidden>Logout</button>
+    </div>
+  </nav>
+
+  <div class="tip" id="tip" hidden role="status" aria-live="polite">
+    <b>Sign in 👋</b><br>
+    Save your details for faster ordering.<br>
+    <button type="button" id="tipyes">Login</button>
+    <button type="button" id="tipno">Maybe later</button>
+  </div>
+
+  <header class="hero" id="hero">
+    <div>
+      <div class="cup" id="cup" aria-hidden="true">
+        <svg viewBox="0 0 200 210">
+          <defs>
+            <linearGradient id="clay">
+              <stop offset="0" stop-color="#6e3019"/>
+              <stop offset=".3" stop-color="#d0774a"/>
+              <stop offset=".55" stop-color="#b35b35"/>
+              <stop offset="1" stop-color="#5c2714"/>
+            </linearGradient>
+            <radialGradient id="chai" cx=".4" cy=".45">
+              <stop offset="0" stop-color="#d9a56b"/>
+              <stop offset=".75" stop-color="#b97b45"/>
+              <stop offset="1" stop-color="#e6c396"/>
+            </radialGradient>
+            <filter id="grain" x="0" y="0" width="1" height="1">
+              <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3"/>
+              <feColorMatrix values="0 0 0 0 .25 0 0 0 0 .1 0 0 0 0 .05 0 0 0 .9 -.3"/>
+              <feComposite in2="SourceGraphic" operator="in"/>
+            </filter>
+          </defs>
+          <path class="steam" d="M75 62C60 45 90 32 73 8"/>
+          <path class="steam steam-2" d="M102 60C118 42 86 28 104 0"/>
+          <path class="steam steam-3" d="M128 62C114 46 142 34 126 12"/>
+          <ellipse class="cup-shadow" cx="100" cy="196" rx="66" ry="11" fill="#4a2e24" opacity=".18"/>
+          <path id="pot" d="M40 80C44 125 55 170 64 188Q100 204 136 188C145 170 156 125 160 80Z" fill="url(#clay)"/>
+          <path d="M40 80C44 125 55 170 64 188Q100 204 136 188C145 170 156 125 160 80Z" filter="url(#grain)"/>
+          <path d="M47 118Q100 136 153 118M50 130Q100 148 150 130M60 170Q100 184 140 170" fill="none" stroke="#6e3019" stroke-width="2" opacity=".55"/>
+          <ellipse cx="100" cy="80" rx="60" ry="17" fill="#c9744a"/>
+          <ellipse cx="100" cy="80" rx="53" ry="13" fill="#73321a"/>
+          <ellipse cx="100" cy="83" rx="48" ry="10" fill="url(#chai)"/>
+          <g fill="#f3dcb8" opacity=".8">
+            <circle cx="68" cy="83" r="2.5"/>
+            <circle cx="75" cy="87" r="1.6"/>
+            <circle cx="128" cy="81" r="2"/>
+            <circle cx="121" cy="87" r="1.3"/>
+          </g>
+        </svg>
+      </div>
+      <p>Welcome</p>
+      <h1 data-name>ChaiApp</h1>
+      <p id="tag"></p>
+      <a class="btn" href="#menu">See menu</a>
+      <a class="btn" href="#offer">Birthday offer</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="sec green" aria-labelledby="story-heading">
+      <div class="wrap">
+        <h2 class="rv" id="story-heading">Our story</h2>
+        <p class="rv" id="about"></p>
+        <svg class="art rv" viewBox="0 0 320 180" aria-hidden="true">
+          <ellipse cx="80" cy="155" rx="75" ry="14" fill="#fff"/>
+          <g fill="#f2b33d" stroke="#b9741c" stroke-width="2">
+            <path d="M20 152L45 100L70 152Z"/>
+            <path d="M58 154L86 95L112 154Z"/>
+            <path d="M100 150L122 108L146 150Z"/>
+          </g>
+          <rect x="165" y="60" width="140" height="105" rx="28" fill="#fff3da"/>
+          <path d="M190 60V35H280V60" fill="none" stroke="#7a3521" stroke-width="7"/>
+          <circle cx="265" cy="102" r="27" fill="#d99a45"/>
+          <circle cx="265" cy="102" r="14" fill="#5a2f1d"/>
+          <path d="M180 95H225M180 107H225M180 119H225M180 131H290M180 143H290" stroke="#7a3521" stroke-width="4"/>
+        </svg>
+        <svg class="squiggle" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40C60 0 100 70 160 40S200 0 215 25S180 55 200 35C260 0 320 70 400 20"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="sec peach" id="menu" aria-labelledby="menu-heading">
+      <svg class="glass glass-menu" data-speed=".18" viewBox="0 0 80 110" aria-hidden="true">
+        <path d="M8 8H72L62 104H18Z" fill="#fff6" stroke="#fff" stroke-width="3"/>
+        <path d="M13 30H67L60 100H20Z" fill="#c98546"/>
+        <path d="M13 30H67L66 40H14Z" fill="#efd3a6"/>
+        <path d="M26 50L29 98M40 50V98M54 50L51 98" stroke="#fff8" stroke-width="3"/>
+      </svg>
+      <div class="wrap">
+        <h2 id="menu-heading">Our menu</h2>
+        <div id="menuNotice" class="menu-notice" hidden role="status" aria-live="polite"></div>
+        <div id="list" aria-busy="true"></div>
+      </div>
+    </section>
+
+    <section class="sec orange" id="offer" aria-labelledby="offer-heading">
+      <svg class="glass glass-offer" data-speed=".14" viewBox="0 0 80 110" aria-hidden="true">
+        <path d="M8 8H72L62 104H18Z" fill="#fff6" stroke="#fff" stroke-width="3"/>
+        <path d="M13 30H67L60 100H20Z" fill="#c98546"/>
+        <path d="M13 30H67L66 40H14Z" fill="#efd3a6"/>
+        <path d="M26 50L29 98M40 50V98M54 50L51 98" stroke="#fff8" stroke-width="3"/>
+      </svg>
+      <div class="wrap">
+        <h2 class="rv" id="offer-heading">Birthday Offer 🪔</h2>
+        <p class="rv" id="offerText"></p>
+        <div class="slot" id="form">Add your Google Form embed link here</div>
+        <svg class="squiggle" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40C60 0 100 70 160 40S200 0 215 25S180 55 200 35C260 0 320 70 400 20"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="sec green" id="contact" aria-labelledby="contact-heading">
+      <div class="wrap">
+        <svg class="art" id="pour" viewBox="0 0 200 260" aria-hidden="true">
+          <defs>
+            <clipPath id="in">
+              <path d="M53 108H147L134 232Q100 240 66 232Z"/>
+            </clipPath>
+            <linearGradient id="tea">
+              <stop offset="0" stop-color="#8a4a20"/>
+              <stop offset=".35" stop-color="#d69a5b"/>
+              <stop offset=".65" stop-color="#bd7b3e"/>
+              <stop offset="1" stop-color="#7a3f1b"/>
+            </linearGradient>
+            <linearGradient id="steel">
+              <stop offset="0" stop-color="#6d757b"/>
+              <stop offset=".35" stop-color="#f4f7f8"/>
+              <stop offset=".7" stop-color="#9aa2a8"/>
+              <stop offset="1" stop-color="#5b6369"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="100" cy="244" rx="60" ry="9" fill="#000" opacity=".25"/>
+          <rect id="stream" x="97" y="52" width="7" height="178" rx="3.5" fill="url(#tea)"/>
+          <g transform="rotate(32 80 36)">
+            <path d="M48 12H108L100 66H56Z" fill="url(#steel)"/>
+            <ellipse cx="78" cy="12" rx="30" ry="7" fill="#cfd5d8" stroke="#fff" stroke-width="2"/>
+            <path d="M50 22C22 22 24 56 56 54" fill="none" stroke="url(#steel)" stroke-width="6"/>
+          </g>
+          <path d="M48 92L63 236Q100 246 137 236L152 92Z" fill="#fff" opacity=".14"/>
+          <g clip-path="url(#in)">
+            <g id="fill">
+              <rect x="40" y="0" width="120" height="150" fill="url(#tea)"/>
+              <rect x="40" y="0" width="120" height="13" fill="#efd2a4"/>
+              <g fill="#fbe9c8">
+                <circle cx="70" cy="5" r="4"/>
+                <circle cx="92" cy="8" r="2.5"/>
+                <circle cx="124" cy="5" r="3"/>
+              </g>
+            </g>
+          </g>
+          <path d="M63 140L70 228M82 140L85 232M100 140V234M118 140L115 232M137 140L130 228" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+          <path d="M57 100L69 224" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+          <path d="M48 92L63 236Q100 246 137 236L152 92" fill="none" stroke="#fff" stroke-width="3"/>
+          <ellipse cx="100" cy="92" rx="52" ry="9" fill="none" stroke="#fff" stroke-width="3"/>
+        </svg>
+
+        <h2 id="contact-heading">Visit us</h2>
+        <p class="contact-list">
+          📍 <span id="address"></span><br>
+          🕒 <span id="time"></span><br>
+          📞 <a id="phone"></a><br>
+          📸 <a id="insta" target="_blank" rel="noopener noreferrer">Instagram</a>
+        </p>
+        <div class="slot" id="map">Add your Google Maps embed link here</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span id="footerName">ChaiApp Cafe</span>
+  </footer>
+
+  <a class="wa" id="wa" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true">
+      <path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.5z"/>
+    </svg>
+  </a>
+
+  <div class="cbar" id="cbar" hidden aria-live="polite">
+    <div><b id="cn">0 items</b> &middot; <b id="ct">₹0</b></div>
+    <button type="button" id="go">View Cart</button>
+  </div>
+
+  <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div>
+      <div id="fv">
+        <h2 id="sheetTitle">Your Order</h2>
+        <div class="chk-acct" id="chkAcct" hidden>
+          <span id="chkUser"></span>
+          <button type="button" class="chk-out" id="chkOut">Logout</button>
+        </div>
+        <div class="sum-box" id="sum"></div>
+        <div class="rw rw-total">
+          <span>Total</span>
+          <span id="ftotal">₹0</span>
+        </div>
+
+        <form id="orderForm" novalidate>
+          <label for="onm">Name</label>
+          <input id="onm" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Enter your name">
+
+          <label for="oph">Phone number (10 digits)</label>
+          <input id="oph" name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" required placeholder="9876543210">
+
+          <fieldset class="pay-opts">
+            <legend>Payment Method</legend>
+            <div class="pay-grid">
+              <label class="pay-card" for="payOnline">
+                <input id="payOnline" name="payment" type="radio" value="Online Pay" checked>
+                <span>📲 Online Pay (UPI)</span>
+              </label>
+              <label class="pay-card" for="payCounter">
+                <input id="payCounter" name="payment" type="radio" value="Counter Pay">
+                <span>💵 Counter Pay</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="err" id="err" role="alert" aria-live="assertive"></div>
+          <button type="submit" class="go" id="ok">Place Order</button>
+          <button type="button" class="lk" id="back">Back to Menu</button>
+        </form>
+      </div>
+
+      <div id="lv" hidden>
+        <h2 id="profileTitle">Login</h2>
+        <p class="auth-sub" id="authSub">Enter your name and phone number for faster ordering.</p>
+
+        <div class="acct-card" id="acctCard" hidden>
+          <div class="acct-head">
+            <div class="acct-avatar" id="acctAvatar" aria-hidden="true">U</div>
+            <div class="acct-meta">
+              <div class="acct-name" id="acctName"></div>
+              <div class="acct-phone" id="acctPhone"></div>
+            </div>
+            <span class="acct-badge">Logged in</span>
+          </div>
+          <div class="acct-actions">
+            <button type="button" class="btn-edit" id="editProfile">Edit Details</button>
+            <button type="button" class="btn-logout" id="out">Logout</button>
+          </div>
+          <button type="button" class="lk" id="acctClose">Back</button>
+        </div>
+
+        <form id="profileForm" novalidate>
+          <label for="nm">Name</label>
+          <input id="nm" type="text" autocomplete="name" maxlength="80" placeholder="Enter your name">
+
+          <label for="ph">Phone number (10 digits)</label>
+          <input id="ph" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="9876543210">
+
+          <div class="err" id="lerr" role="alert" aria-live="assertive"></div>
+          <button type="submit" class="go" id="save">Login</button>
+          <button type="button" class="lk" id="cancelEdit" hidden>Cancel</button>
+          <button type="button" class="lk" id="close">Back</button>
+        </form>
+      </div>
+
+      <div id="rcv" hidden>
+        <h2 id="receiptTitle">Order Confirmed 🎉</h2>
+        <p class="demo-note" id="demoNote" hidden>Demo mode: Backend API is not connected yet.</p>
+        <div class="rc">
+          <div>Order ID</div>
+          <div class="oid" id="oid"></div>
+          <div id="rn"></div>
+          <div id="rpay" class="rpay"></div>
+          <div id="rl"></div>
+          <div class="rw rw-total">
+            <span>Total</span>
+            <span id="rt"></span>
+          </div>
+        </div>
+        <p id="paynote">Please pay at the counter.</p>
+        <p id="payRef" class="pay-ref" hidden></p>
+        <button type="button" class="go pg-launch" id="paySampleBtn" hidden>Pay Now</button>
+        <a class="go" id="upi" hidden>Pay with UPI App</a>
+        <button type="button" class="lk" id="again">New Order</button>
+      </div>
+
+      <div id="pgv" hidden>
+        <div class="pg-shell">
+          <div class="pg-head">
+            <div>
+              <div class="pg-brand"><span id="pgBrand">ChaiApp Pay</span> <span class="pg-badge">Sample</span></div>
+              <div class="pg-sub">Order <span id="pgOid"></span></div>
+            </div>
+            <div class="pg-amt" id="pgAmt">₹0</div>
+          </div>
+
+          <form id="pgForm" novalidate>
+            <fieldset class="pg-methods">
+              <legend>Choose a payment method</legend>
+              <label class="pg-opt" for="pmPhonePe">
+                <input id="pmPhonePe" name="pgMethod" type="radio" value="PhonePe / UPI" checked>
+                <span>🟣 PhonePe / UPI</span>
+              </label>
+              <label class="pg-opt" for="pmGpay">
+                <input id="pmGpay" name="pgMethod" type="radio" value="Google Pay">
+                <span>🔵 Google Pay</span>
+              </label>
+              <label class="pg-opt" for="pmPaytm">
+                <input id="pmPaytm" name="pgMethod" type="radio" value="Paytm UPI">
+                <span>💠 Paytm UPI</span>
+              </label>
+              <label class="pg-opt" for="pmCard">
+                <input id="pmCard" name="pgMethod" type="radio" value="Card / Wallet">
+                <span>💳 Card / Wallet</span>
+              </label>
+            </fieldset>
+
+            <button type="submit" class="go pg-pay-btn" id="pgConfirm">Pay</button>
+            <button type="button" class="lk pg-cancel" id="pgCancel">Back to Receipt</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

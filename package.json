@@ -1,0 +1,15 @@
+{
+  "name": "chaiapp-cafe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ChaiApp Cafe mobile-first ordering website (plain HTML/CSS/JS, Vercel-ready)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-config.mjs",
+    "test": "node --test tests/app.test.mjs",
+    "start": "npx serve ."
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
