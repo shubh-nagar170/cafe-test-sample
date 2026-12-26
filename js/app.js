@@ -241,6 +241,9 @@
   let lastTriggerEl = null;
   let user = null;
   let lastOrder = null;
+  let activeView = null;
+  let sheetHistoryDepth = 0;
+  let ignoreNextPop = false;
 
   // Restore saved cart items so customer never loses selections across login/refresh
   try {
@@ -658,12 +661,46 @@
     pgv: "pgBrand"
   };
 
-  function showView(viewId, triggerEl) {
+  function pushSheetHistory(viewId, targetDepth) {
+    try {
+      if (window.history && typeof window.history.pushState === "function") {
+        window.history.pushState({ caSheet: targetDepth, view: viewId }, "", window.location.href);
+        sheetHistoryDepth = targetDepth;
+      }
+    } catch (_) {}
+  }
+
+  function showView(viewId, triggerEl, opts = {}) {
+    const fromPop = Boolean(opts.fromPop);
+    const sheet = $("sheet");
+    const wasHidden = !sheet || sheet.hidden;
+
     if (triggerEl) lastTriggerEl = triggerEl;
+
+    if (!fromPop) {
+      if (wasHidden) {
+        pushSheetHistory(viewId, 1);
+      } else if (viewId === "pgv" && activeView === "rcv") {
+        pushSheetHistory(viewId, 2);
+      } else if (viewId === "rcv" && activeView === "pgv" && sheetHistoryDepth === 2) {
+        sheetHistoryDepth = 1;
+        ignoreNextPop = true;
+        try {
+          if (window.history && typeof window.history.back === "function") {
+            window.history.back();
+          } else {
+            ignoreNextPop = false;
+          }
+        } catch (_) {
+          ignoreNextPop = false;
+        }
+      }
+    }
+
     ["fv", "lv", "rcv", "pgv"].forEach(id => {
       if ($(id)) $(id).hidden = id !== viewId;
     });
-    const sheet = $("sheet");
+    activeView = viewId;
     if (sheet) {
       sheet.setAttribute("aria-labelledby", VIEW_TITLE_IDS[viewId] || "sheetTitle");
       sheet.hidden = false;
@@ -676,13 +713,46 @@
     }
   }
 
-  function closeSheet() {
+  function closeSheet(opts = {}) {
+    const fromPop = Boolean(opts.fromPop);
     if ($("sheet")) $("sheet").hidden = true;
+    activeView = null;
     if (lastTriggerEl && typeof lastTriggerEl.focus === "function") {
       lastTriggerEl.focus();
       lastTriggerEl = null;
     }
+    if (fromPop) {
+      sheetHistoryDepth = 0;
+    } else if (sheetHistoryDepth > 0) {
+      const depth = sheetHistoryDepth;
+      sheetHistoryDepth = 0;
+      ignoreNextPop = true;
+      try {
+        if (window.history && typeof window.history.go === "function") {
+          window.history.go(-depth);
+        } else {
+          ignoreNextPop = false;
+        }
+      } catch (_) {
+        ignoreNextPop = false;
+      }
+    }
   }
+
+  window.addEventListener("popstate", () => {
+    if (ignoreNextPop) {
+      ignoreNextPop = false;
+      return;
+    }
+    if ($("sheet") && !$("sheet").hidden) {
+      if (activeView === "pgv" && lastOrder) {
+        sheetHistoryDepth = 1;
+        showView("rcv", null, { fromPop: true });
+        return;
+      }
+      closeSheet({ fromPop: true });
+    }
+  });
 
   function openCheckout(triggerEl) {
     const lines = localLines();

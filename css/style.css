@@ -16,6 +16,41 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.btn,
+.lg,
+.chips a,
+.pay-card,
+.pg-opt,
+.item .st,
+.cbar,
+.acct-avatar,
+.acct-badge,
+.wa,
+.btn-edit,
+.btn-logout,
+.chk-out,
+.btn-retry {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+button:active:not(:disabled),
+.btn:active,
+.lg:active,
+.chips a:active,
+.pay-card:active,
+.pg-opt:active,
+.wa:active {
+  transform: scale(0.97);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 html {

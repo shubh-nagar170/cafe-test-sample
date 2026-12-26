@@ -158,6 +158,7 @@ async function mountApp({
   };
 
   const historyCalls = [];
+  const windowListeners = {};
   const location = {
     href: "https://chaiapp.test/" + search + hash,
     pathname: "/",
@@ -166,12 +167,21 @@ async function mountApp({
   };
   const history = {
     replaceState(_state, _title, url) {
-      historyCalls.push(url);
+      historyCalls.push({ type: "replace", url });
       const parsed = new URL(url, "https://chaiapp.test");
       location.pathname = parsed.pathname;
       location.search = parsed.search;
       location.hash = parsed.hash;
       location.href = parsed.href;
+    },
+    pushState(state, _title, url) {
+      historyCalls.push({ type: "push", state, url });
+    },
+    back() {
+      historyCalls.push({ type: "back" });
+    },
+    go(delta) {
+      historyCalls.push({ type: "go", delta });
     }
   };
 
@@ -243,7 +253,9 @@ async function mountApp({
     innerHeight: 800,
     scrollY: 0,
     matchMedia: () => ({ matches: true }),
-    addEventListener() {},
+    addEventListener(type, fn) {
+      (windowListeners[type] ||= []).push(fn);
+    },
     setTimeout: (fn, ms) => { timerId += 1; return timerId; },
     clearTimeout() {},
     requestAnimationFrame() {},
@@ -301,7 +313,10 @@ async function mountApp({
     fetchCalls,
     consoleLogs,
     document,
-    placeOrder
+    placeOrder,
+    triggerWindowEvent: async type => {
+      for (const fn of windowListeners[type] || []) await fn({ type });
+    }
   };
 }
 
@@ -561,6 +576,34 @@ test("Login system: shows account card with Logout button, logs out cleanly, and
   assert.equal(app.elements.chkAcct.hidden, true);
   assert.equal(app.localStorage.getItem("chaiUser"), null);
   assert.equal(app.elements.cn.textContent, "1 item");
+});
+
+test("Phone back button (popstate) closes Login/Cart/Payment sheets instead of leaving site", async () => {
+  const app = await mountApp({ search: "?table=3" });
+
+  // Open Login -> pushes history state (never leaks table number)
+  await app.elements.lg.dispatch("click");
+  assert.equal(app.elements.sheet.hidden, false);
+  const lastPush = app.historyCalls.filter(c => c.type === "push").at(-1);
+  assert.ok(lastPush, "pushState should be called when opening Login sheet");
+  assert.ok(!JSON.stringify(lastPush).includes("3"), "history state must not leak table number");
+
+  // Phone back button closes Login sheet instead of navigating away
+  await app.triggerWindowEvent("popstate");
+  assert.equal(app.elements.sheet.hidden, true);
+
+  // Place Online Pay order -> open Payment popup -> Back goes to Receipt -> Back closes sheet
+  await app.placeOrder({ payment: "Online Pay" });
+  assert.equal(app.elements.rcv.hidden, false);
+  await app.elements.paySampleBtn.dispatch("click");
+  assert.equal(app.elements.pgv.hidden, false);
+
+  await app.triggerWindowEvent("popstate");
+  assert.equal(app.elements.pgv.hidden, true);
+  assert.equal(app.elements.rcv.hidden, false);
+
+  await app.triggerWindowEvent("popstate");
+  assert.equal(app.elements.sheet.hidden, true);
 });
 
 test("build-config.mjs applies env overrides and keeps defaults when missing", () => {
