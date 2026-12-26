@@ -653,8 +653,6 @@
     try {
       window.localStorage.removeItem(USER_KEY);
     } catch (_) {}
-    if ($("onm")) $("onm").value = "";
-    if ($("oph")) $("oph").value = "";
     if ($("nm")) $("nm").value = "";
     if ($("ph")) $("ph").value = "";
     updateUserButton();
@@ -786,12 +784,13 @@
   function openCheckoutForm(triggerEl) {
     const lines = localLines();
     if (!lines.length) return;
+    // Login first before showing Your Order
+    if (!user) {
+      openProfile(triggerEl);
+      return;
+    }
     renderRows($("sum"), lines);
     if ($("ftotal")) $("ftotal").textContent = "₹" + calcTotals().total;
-    if (user) {
-      if ($("onm") && !$("onm").value.trim()) $("onm").value = user.name;
-      if ($("oph") && !$("oph").value.trim()) $("oph").value = user.phone;
-    }
     setError("err", "");
     if ($("tip")) $("tip").hidden = true;
     showView("fv", triggerEl);
@@ -902,9 +901,7 @@
       if (phone.length !== 10) return setError("lerr", "Please enter a valid 10-digit phone number.");
       setError("lerr", "");
       persistUser(name, phone);
-      if ($("onm")) $("onm").value = name;
-      if ($("oph")) $("oph").value = phone;
-      // Agar customer ne pehle se items select kiye hain, seedha checkout khol do
+      // If customer already has items selected, proceed straight into checkout flow
       if (calcTotals().count > 0) {
         openCheckout();
       } else {
@@ -1016,6 +1013,11 @@
       const items = Object.keys(cart).map(name => ({ name, qty: cart[name] }));
       if (!items.length) return setError("err", "Your cart is empty. Please add an item first.");
 
+      if (!user) {
+        openProfile();
+        return;
+      }
+
       const activeTable = getActiveTable();
       // If table expired while on the form and user didn't choose Takeaway, show Order Gate
       if (!activeTable && orderMode !== "takeaway") {
@@ -1023,18 +1025,14 @@
         return;
       }
 
-      const name = ($("onm").value || "").trim();
-      const phone = ($("oph").value || "").replace(/\D/g, "");
+      const name = String(user.name || "").trim();
+      const phone = String(user.phone || "").replace(/\D/g, "");
       const consent = false;
       const payment = ($("payCounter") && $("payCounter").checked) ? "Counter Pay" : "Online Pay";
 
-      if (name.length < 2) {
-        $("onm").focus();
-        return setError("err", "Please enter your name (at least 2 characters).");
-      }
-      if (phone.length !== 10) {
-        $("oph").focus();
-        return setError("err", "Please enter a valid 10-digit phone number.");
+      if (name.length < 2 || phone.length !== 10) {
+        openProfile();
+        return setError("lerr", "Please enter a valid name and 10-digit phone number.");
       }
 
       const apiUrl = typeof C.apiUrl === "string" ? C.apiUrl.trim() : "";

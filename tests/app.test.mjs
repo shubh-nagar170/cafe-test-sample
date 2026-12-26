@@ -130,7 +130,7 @@ async function mountApp({
     "gatev", "gateTitle", "chooseTakeaway", "gateBack",
     "fv", "sheetTitle",
     "chkAcct", "chkUser", "chkOut",
-    "sum", "ftotal", "orderForm", "onm", "oph", "payOnline", "payCounter", "err", "ok", "back",
+    "sum", "ftotal", "orderForm", "payOnline", "payCounter", "err", "ok", "back",
     "lv", "profileTitle", "authSub", "acctCard", "acctAvatar", "acctName", "acctPhone",
     "editProfile", "out", "acctClose", "profileForm", "nm", "ph", "lerr", "save", "cancelEdit",
     "close", "rcv", "receiptTitle", "demoNote", "oid", "rn", "rpay", "rl", "rt",
@@ -306,8 +306,11 @@ async function mountApp({
     if (chooseTakeaway && !elements.gatev.hidden) {
       await elements.chooseTakeaway.dispatch("click");
     }
-    elements.onm.value = name;
-    elements.oph.value = phone;
+    if (!elements.lv.hidden) {
+      elements.nm.value = name;
+      elements.ph.value = phone;
+      await elements.profileForm.dispatch("submit");
+    }
     elements.payOnline.checked = payment === "Online Pay";
     elements.payCounter.checked = payment === "Counter Pay";
     await elements.orderForm.dispatch("submit");
@@ -342,12 +345,16 @@ test("Table system: ?table=3 skips Order Gate, sends table '3', clears cart, and
 
   await app.addItem("Masala chai");
   await app.elements.go.dispatch("click");
-  // Table set -> Order Gate MUST NOT appear, straight to checkout form
+  // Table set, not logged in -> Order Gate skipped, Login screen shown first
   assert.equal(app.elements.gatev.hidden, true);
-  assert.equal(app.elements.fv.hidden, false);
+  assert.equal(app.elements.lv.hidden, false);
 
-  app.elements.onm.value = "Aarav";
-  app.elements.oph.value = "9876543210";
+  app.elements.nm.value = "Aarav";
+  app.elements.ph.value = "9876543210";
+  await app.elements.profileForm.dispatch("submit");
+  // After login -> Your Order opens cleanly (account strip + bill + payment only)
+  assert.equal(app.elements.fv.hidden, false);
+  assert.equal(app.elements.chkUser.textContent, "👤 Aarav · 9876543210");
   await app.elements.orderForm.dispatch("submit");
   await new Promise(r => setImmediate(r));
 
@@ -384,9 +391,12 @@ test("Order Gate: ?table=abc shows scan/Takeaway gate and clears sessionStorage"
 
   await app.elements.chooseTakeaway.dispatch("click");
   assert.equal(app.elements.gatev.hidden, true);
+  // Not logged in -> Login screen opens first, then straight to Your Order
+  assert.equal(app.elements.lv.hidden, false);
+  app.elements.nm.value = "Aarav";
+  app.elements.ph.value = "9876543210";
+  await app.elements.profileForm.dispatch("submit");
   assert.equal(app.elements.fv.hidden, false);
-  app.elements.onm.value = "Aarav";
-  app.elements.oph.value = "9876543210";
   await app.elements.orderForm.dispatch("submit");
   await new Promise(r => setImmediate(r));
   const payload = JSON.parse(app.fetchCalls.filter(c => c.options.method === "POST").at(-1).options.body);
@@ -440,8 +450,9 @@ test("Table & Cart: both persist across refresh within 3 hours and expire after 
   assert.equal(after2h.elements.cbar.hidden, false);
   assert.equal(after2h.elements.cn.textContent, "1 item");
   await after2h.elements.go.dispatch("click");
+  // Table 7 survived so Order Gate is skipped (Login opens because user is not logged in yet)
   assert.equal(after2h.elements.gatev.hidden, true);
-  assert.equal(after2h.elements.fv.hidden, false);
+  assert.equal(after2h.elements.lv.hidden, false);
 
   // Refresh 3 hours + 1 second later -> BOTH table AND cart expired!
   const after3h = await mountApp({ search: "", sessionStorage: sharedSession, localStorage: sharedLocal, now: t0 + 3 * 60 * 60 * 1000 + 1000 });
@@ -465,8 +476,11 @@ test("Cart persists across new tab QR scan (fresh sessionStorage + shared localS
 
   await tab2.elements.go.dispatch("click");
   assert.equal(tab2.elements.gatev.hidden, true, "New tab with ?table=8 should skip Order Gate");
-  tab2.elements.onm.value = "Neha";
-  tab2.elements.oph.value = "9876543210";
+  assert.equal(tab2.elements.lv.hidden, false, "Not logged in -> Login screen shown first");
+  tab2.elements.nm.value = "Neha";
+  tab2.elements.ph.value = "9876543210";
+  await tab2.elements.profileForm.dispatch("submit");
+  assert.equal(tab2.elements.fv.hidden, false);
   await tab2.elements.orderForm.dispatch("submit");
   await new Promise(r => setImmediate(r));
   const payload = JSON.parse(tab2.fetchCalls.filter(c => c.options.method === "POST").at(-1).options.body);
@@ -487,17 +501,33 @@ test("Table system: Table 5 overwritten by Table 2 QR (and invalid clears stale)
   assert.equal((await visit3.placeOrder({ chooseTakeaway: true })).payload.table, "");
 });
 
-test("Optional login: brand-new customer completes full order without logging in", async () => {
+test("Login-first checkout: unauthenticated user logs in and goes straight to Your Order (no duplicate inputs)", async () => {
   const app = await mountApp({ search: "?table=11" });
   assert.equal(app.elements.lg.textContent, "Login");
-  const { payload } = await app.placeOrder({ name: "Kiran", phone: "9123456789" });
+
+  await app.addItem("Masala chai");
+  await app.elements.go.dispatch("click");
+  assert.equal(app.elements.gatev.hidden, true);
+  assert.equal(app.elements.lv.hidden, false);
+  assert.equal(app.elements.fv.hidden, true);
+
+  app.elements.nm.value = "Kiran";
+  app.elements.ph.value = "9123456789";
+  await app.elements.profileForm.dispatch("submit");
+  assert.equal(app.elements.fv.hidden, false);
+  assert.equal(app.elements.chkAcct.hidden, false);
+  assert.equal(app.elements.chkUser.textContent, "👤 Kiran · 9123456789");
+
+  await app.elements.orderForm.dispatch("submit");
+  await new Promise(r => setImmediate(r));
+  const payload = JSON.parse(app.fetchCalls.filter(c => c.options.method === "POST").at(-1).options.body);
   assert.equal(payload.name, "Kiran");
   assert.equal(payload.phone, "9123456789");
   assert.equal(payload.table, "11");
   assert.equal(app.elements.rcv.hidden, false);
 });
 
-test("Optional login: logged-in customer scanning QR is not asked to log in again", async () => {
+test("Logged-in customer scanning QR skips Login and opens clean Your Order directly", async () => {
   const sharedLocal = createStorage({ chaiUser: JSON.stringify({ name: "Meera", phone: "9988776655" }) });
   const app = await mountApp({ search: "?table=9", localStorage: sharedLocal });
   assert.equal(app.elements.lg.textContent, "👤 Meera");
@@ -505,9 +535,9 @@ test("Optional login: logged-in customer scanning QR is not asked to log in agai
   await app.addItem("Masala chai");
   await app.elements.go.dispatch("click");
   assert.equal(app.elements.gatev.hidden, true);
+  assert.equal(app.elements.lv.hidden, true);
   assert.equal(app.elements.fv.hidden, false);
-  assert.equal(app.elements.onm.value, "Meera");
-  assert.equal(app.elements.oph.value, "9988776655");
+  assert.equal(app.elements.chkUser.textContent, "👤 Meera · 9988776655");
 
   await app.elements.orderForm.dispatch("submit");
   await new Promise(r => setImmediate(r));
@@ -642,8 +672,7 @@ test("Cart persists across login and refresh, and login opens checkout automatic
   assert.equal(app.elements.sheet.hidden, false);
   assert.equal(app.elements.gatev.hidden, true);
   assert.equal(app.elements.fv.hidden, false);
-  assert.equal(app.elements.onm.value, "Priya");
-  assert.equal(app.elements.oph.value, "9876543210");
+  assert.equal(app.elements.chkUser.textContent, "👤 Priya · 9876543210");
   assert.ok(collectAllText(app.elements.sum).includes("Masala chai"));
   assert.equal(app.elements.ftotal.textContent, "₹20");
 
